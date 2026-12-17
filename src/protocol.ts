@@ -24,7 +24,13 @@ export type MR = {
   mine?: boolean
   draft?: boolean
 }
+export type LimitNotice = { at: number; remaining: number; retryAt?: number; rate?: number }
+export type Control = { repo: string; iid: number; url: string; action: 'pause' | 'resume' | 'cancel'; until?: number }
+export type Timer = { url: string; until: number; note: number; user: number; repo: string; iid: number }
+export type TimerState = { timer?: Timer; message?: string }
 export type Stats = {
+  limit?: LimitNotice
+  lastCommand?: 'pause' | 'resume'
   counts: Record<string, number>
   open: number
   resolved: number
@@ -83,6 +89,8 @@ export type Usage = {
 export type Local = Pick<Context, 'id' | 'branch'>
 declare module 'orca' {
   interface PluginRequests {
+    'cr.control': { input: Control; output: TimerState }
+    'cr.timer': { input: {}; output: TimerState }
     'cr.context': { input: { id: string; branch: string; name: string }; output: Context }
     'cr.inbox': { input: { repo: string; branch: string }; output: MR[] }
     'cr.capacity': { input: { paste: string }; output: CapacityData | null }

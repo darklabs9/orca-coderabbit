@@ -84,6 +84,17 @@ nav{display:flex;border-bottom:1px solid var(--border);padding:0 10px;gap:4px;ju
 button,select{border-radius:7px}
 nav button{font-size:12px;color:var(--muted);padding:10px 6px;flex:1;border-radius:0;border-bottom:2px solid transparent;white-space:nowrap}
 nav .active{color:var(--fg);border-color:var(--brand)}
+.pause{margin:12px 12px 0;border-radius:12px;padding:11px 12px;display:grid;gap:9px;background:var(--field);border:1px solid var(--border);overflow-wrap:anywhere}
+.pause.hot{border-color:color-mix(in srgb,var(--brand) 52%,var(--border));background:color-mix(in srgb,var(--brand) 6%,var(--field))}
+.pause .stamp{display:grid;place-items:center;width:28px;height:28px;flex:none;color:var(--warning);background:color-mix(in srgb,var(--brand) 14%,transparent);border-radius:9px}
+.pause select{border:1px solid var(--border);width:100%;padding:7px;background:var(--bg);color:var(--fg)}
+.pause button{flex-shrink:0}
+.pause label{display:grid;gap:4px}
+.pause .permit{display:flex;align-items:center;gap:6px;color:var(--fg)}
+.pause input{accent-color:var(--brand)}
+.pause code{background:var(--bg);padding:6px 9px}
+.pause .muted{white-space:normal}
+.pause .primary{background:#bb4007;color:white}
 .dash,.overview{padding:12px;display:grid;gap:12px}
 .search{display:flex;border-radius:9px;border:1px solid var(--border);padding:6px 10px;background:var(--panel);flex:1;color:var(--fg);font-size:12px;width:100%}
 .search input{flex:1}

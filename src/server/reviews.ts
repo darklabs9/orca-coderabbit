@@ -1,5 +1,6 @@
 import type { MR, Review, Finding, Scope, Stats, Activity } from '../protocol.ts'
 import { api, viewer, pathOf, pages, project, listPage, type Raw } from './gitlab.ts'
+import { signals } from './pause.ts'
 import { run, git } from './exec.ts'
 const bot = 'coderabbitai'
 const label = (s: string) =>
@@ -63,7 +64,7 @@ export function stats(notes: Raw[]): Stats {
           checks.push(m[1] + ' · ' + m[2]!.trim().slice(0, 100))
     }
   }
-  return { counts, open, resolved, security, risk, checks, changeStack }
+  return { counts, open, resolved, security, risk, checks, changeStack, ...signals(notes) }
 }
 export async function snapshot(mr: MR) {
   const { rows, more } = await listPage(pathOf(mr.repo, mr.iid) + '/notes')

@@ -3,6 +3,7 @@ import type { Finding, MR, Review, Scope, Context } from '../protocol'
 import { Icon } from './icon'
 import { mark } from './brand'
 import { Triage, Analytics, Meter, Overview, Files, Activity, type Index } from './dashboard'
+import { Pause } from './pause'
 import { Capacity } from './capacity'
 import type { Usage } from '../protocol'
 import { css } from './style'
@@ -374,6 +375,17 @@ function App() {
       ${busy ? html`<p class="row">${icon('loaderCircle')} ${busy}</p>` : null}
       ${error ? html`<p class="error">${error}</p>` : null} ${note ? html`<p>${note}</p>` : null}
     </div>
+    <${Pause}
+      mrs=${mrs}
+      index=${index}
+      mr=${mr}
+      page=${page}
+      onChange=${(url: string, action: 'pause' | 'resume') =>
+        stats((old) => {
+          const entry = old[url]
+          return entry ? { ...old, [url]: { ...entry, lastCommand: action } } : old
+        })}
+    />
     ${page === 'Triage' ? html`<${Triage} mrs=${mrs} index=${index} select=${select} busy=${!!busy} />` : null}
     ${page === 'Analytics' ? html`<div class="overview"><${Capacity} /><${Meter} usage=${usage} refresh=${refill} /><${Analytics} mrs=${mrs} index=${index} /></div>` : null}
     ${detail && tab === 'Overview' ? html`<${Overview} mr=${mr} review=${review} go=${go} />` : null}

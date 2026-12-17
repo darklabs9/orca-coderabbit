@@ -3,6 +3,7 @@ import type { Finding, MR, Review, Scope, Context } from '../protocol'
 import { Icon } from './icon'
 import { mark } from './brand'
 import { Triage, Analytics, Meter, Overview, Files, Activity, type Index } from './dashboard'
+import { Commands } from './commands'
 import { Pause } from './pause'
 import { Capacity } from './capacity'
 import type { Usage } from '../protocol'
@@ -357,7 +358,7 @@ function App() {
         : null
     }
     <nav>
-      ${(detail ? ['Overview', 'Files', 'Threads', 'Activity'] : ['Triage', 'Review', 'Analytics']).map(
+      ${(detail ? ['Overview', 'Files', 'Threads', 'Activity'] : ['Triage', 'Review', 'Analytics', 'Commands']).map(
         (v) =>
           html`<button
             disabled=${!!busy}
@@ -389,8 +390,9 @@ function App() {
           return entry ? { ...old, [url]: { ...entry, lastCommand: action } } : old
         })}
     />
+    ${page === 'Commands' ? html`<${Commands} />` : null}
     ${page === 'Triage' ? html`<${Triage} mrs=${mrs} index=${index} select=${select} busy=${!!busy} />` : null}
-    ${page === 'Analytics' ? html`<div class="overview"><${Capacity} /><${Meter} usage=${usage} refresh=${refill} /><${Analytics} mrs=${mrs} index=${index} /></div>` : null}
+    ${page === 'Analytics' ? html`<div class="overview"><${Capacity} usage=${usage} refresh=${refill} mrs=${mrs} /><${Analytics} mrs=${mrs} index=${index} /></div>` : null}
     ${detail && tab === 'Overview' ? html`<${Overview} mr=${mr} review=${review} go=${go} />` : null}
     ${detail && tab === 'Activity' ? html`<${Activity} review=${review} />` : null}
     ${

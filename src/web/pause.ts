@@ -124,7 +124,13 @@ export function Pause({ mrs, index, mr, page, onChange }: Props) {
       lock.current = false
     }
   }
-  if (page === 'Review' || (page === 'Detail' && !mr?.mine) || (!targets.length && !timer && !message)) return null
+  if (
+    page === 'Commands' ||
+    page === 'Review' ||
+    (page === 'Detail' && !mr?.mine) ||
+    (!targets.length && !timer && !message)
+  )
+    return null
   return html`<section class=${'pause' + (low || timer ? ' hot' : '')} aria-label="Review controls">
     <div class="row">
       <span class="stamp"

@@ -73,6 +73,7 @@ export type CapacityData = {
   days?: [string, number, number][]
   log?: string[]
 }
+export type RepoChoice = { id: string; name: string; label: string }
 export type Usage = {
   organization: string
   includedReviews?: {
@@ -94,7 +95,8 @@ declare module 'orca' {
     'cr.context': { input: { id: string; branch: string; name: string }; output: Context }
     'cr.inbox': { input: { repo: string; branch: string }; output: MR[] }
     'cr.capacity': { input: { paste: string }; output: CapacityData | null }
-    'cr.usage': { input: { id: string }; output: Usage }
+    'cr.projects': { input: {}; output: RepoChoice[] }
+    'cr.usage': { input: { id: string; projectId?: string }; output: Usage }
     'cr.stats': { input: MR; output: Stats }
     'cr.files': { input: MR; output: { rows: Diff[]; more: boolean } }
     'cr.load': { input: MR; output: Review }

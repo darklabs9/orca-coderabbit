@@ -1,7 +1,8 @@
 import { html, useEffect, useState } from '../vendor/preact.mjs'
-import type { CapacityData } from '../protocol'
+import type { CapacityData, Usage, MR } from '../protocol'
 import { outside } from './dashboard'
-export function Capacity() {
+import { CliRate } from './cli-rate'
+export function Capacity({ usage, refresh, mrs }: { usage: Usage | null | undefined; refresh: () => void; mrs: MR[] }) {
   const [data, set] = useState<CapacityData | null>(null),
     [text, input] = useState(''),
     [error, warn] = useState(''),
@@ -49,6 +50,7 @@ export function Capacity() {
       ${editing ? html`<textarea rows="4" placeholder="Paste the Refill rate card from Review Usage" value=${text} onInput=${(e: Event) => input((e.target as HTMLTextAreaElement).value)} /><button class="sub" disabled=${!text.trim()} onClick=${() => load(text)}>Save new snapshot</button>` : null}
       ${error ? html`<span class="error">${error}</span>` : null}
     </section>
+    <${CliRate} usage=${usage} refresh=${refresh} mrs=${mrs} />
     ${
       days.length
         ? html`<section class="tile">

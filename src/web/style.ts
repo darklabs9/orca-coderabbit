@@ -95,6 +95,22 @@ nav .active{color:var(--fg);border-color:var(--brand)}
 .pause code{background:var(--bg);padding:6px 9px}
 .pause .muted{white-space:normal}
 .pause .primary{background:#bb4007;color:white}
+.guide select{width:32%;max-width:135px;background:var(--field);padding:7px}
+.guide .cmdlist{display:grid;border:1px solid var(--border);border-radius:12px}
+.guide .cmd{padding:12px;display:grid;gap:5px}
+.guide .cmd+.cmd,.rule{border-top:1px solid var(--border)}
+.guide code{font-size:12px;white-space:normal;overflow-wrap:anywhere;user-select:text;color:var(--fg)}
+.guide .sub{padding:5px 10px;border:1px solid var(--border);font-weight:550}
+.guide .caution{font-size:11px;color:var(--warning)}
+.guide .rules summary{font-weight:600}
+.guide .rules summary:before{content:'›';color:var(--brand);font-size:18px}
+.guide .rules[open] summary:before{transform:rotate(90deg)}
+.guide .bands{display:grid;grid-template-columns:repeat(5,1fr);margin:12px 0 6px;gap:3px}
+.guide .bands div{display:grid;text-align:center;gap:3px;padding:6px 0;background:var(--bg);border-radius:6px}
+.guide .bands b{color:var(--warning)}
+.guide .rule{padding:9px 0}
+.guide .rules>.muted{margin-bottom:10px;text-align:center}
+@media(max-width:380px){nav button{font-size:11px;gap:3px;padding:10px 1px}nav button svg{display:none}}
 .dash,.overview{padding:12px;display:grid;gap:12px}
 .search{display:flex;border-radius:9px;border:1px solid var(--border);padding:6px 10px;background:var(--panel);flex:1;color:var(--fg);font-size:12px;width:100%}
 .search input{flex:1}
@@ -142,6 +158,7 @@ h3{font-size:14px;font-weight:590;margin:0}
 .ring b{width:74%;border-radius:50%;aspect-ratio:1;display:grid;place-items:center;background:var(--field);font-size:20px}
 .legend{font-size:11px;text-transform:capitalize;padding:4px 0}
 .meter{display:grid;gap:7px}
+.meter select{width:100%;padding:6px;background:var(--bg);border:1px solid var(--border)}
 .compact{padding:12px;border-bottom:1px solid var(--border)}
 .bar div{background:#48ddb0}
 .period{padding-top:8px;border-top:1px solid var(--border)}

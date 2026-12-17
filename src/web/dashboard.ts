@@ -123,10 +123,12 @@ const stamp = (v: string | number) =>
 export function Meter({
   usage,
   refresh,
+  picker,
   compact = false
 }: {
   usage: Usage | null | undefined
   refresh: () => void
+  picker?: unknown
   compact?: boolean
 }) {
   const i = usage?.includedReviews,
@@ -135,7 +137,7 @@ export function Meter({
   const minutes = (i?.rollingWindowMs ?? 0) / 60000
   return html`<div class=${compact ? 'meter compact' : 'meter tile'}>
     <div class="row">
-      <strong class="grow">CLI & billing</strong
+      <strong class="grow">CLI review rate</strong
       >${usage ? html`<span class="muted">${usage.organization}</span>` : null}<button
         aria-label="Refresh usage"
         disabled=${usage === undefined}
@@ -144,18 +146,19 @@ export function Meter({
         <${Icon} name="refreshCw" size=${13} />
       </button>
     </div>
+    ${picker}
     ${
       ok
-        ? html`<div class="row">
-              <b class="grow">${i.remaining} / ${i.limit} CLI reviews left</b
-              ><span class="muted">${minutes === 60 ? 'Rolling hour' : minutes + ' min window'}</span>
+        ? html`<div class="row wrap">
+              <b class="grow">${i.limit} reviews${minutes === 60 ? '/hour' : minutes ? ' / ' + minutes + ' min' : ''}</b
+              ><span>${i.remaining} of ${i.limit} available</span>
             </div>
             <div class="bar"><div style=${{ width: (100 * i.remaining!) / i.limit! + '%' }}></div></div>
             <div class="muted">
-              ${i.repository}${i.fullCapacityInMs ? ' · Full by ' + stamp(usage!.fetched + i.fullCapacityInMs) : ''}
+              ${i.repository}${minutes === 60 ? ' · Rolling hour' : ''}${i.fullCapacityInMs ? ' · Full by ' + stamp(usage!.fetched + i.fullCapacityInMs) : ''}
             </div>`
         : html`<div class="muted">
-            ${usage === undefined ? 'Checking CodeRabbit…' : !usage ? 'Usage unavailable. Check CLI login and version.' : 'Open a supported local repository for CLI availability.'}
+            ${usage === undefined ? 'Checking CodeRabbit…' : !usage ? 'Usage unavailable. Check CLI login and version.' : picker ? 'Select a local repository with CLI allowance data.' : 'Open a supported local repository for CLI availability.'}
           </div>`
     }
     ${

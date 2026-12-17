@@ -110,16 +110,33 @@ export default function activate(orca: OrcaWorkerApi) {
       return null
     }
   })
-  orca.panels.handle('cr.usage', async ({ id }) => {
-    const dir = (await rows()).find((w) => w.id === id)?.path
+  async function localProjects() {
+    return (await orca.host.call('project.list', {})).projects.filter(
+      (p) => p.kind === 'git' && !p.hidden && p.hostId === 'local'
+    )
+  }
+  orca.panels.handle('cr.projects', async () =>
+    (await localProjects())
+      .map(({ id, name, path }) => ({
+        id,
+        name,
+        label: name + ' · ' + path.split(/[\\/]/).slice(-3, -1).join('/')
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label))
+  )
+  orca.panels.handle('cr.usage', async ({ id, projectId }) => {
+    const dir = projectId
+      ? (await localProjects()).find((p) => p.id === projectId)?.path
+      : (await rows()).find((w) => w.id === id)?.path
+    if (projectId && !dir) throw Error('Selected project is no longer available.')
     const out = await run('coderabbit', ['usage', '--agent'], { cwd: dir ?? process.env.HOME })
     for (const line of out.trim().split('\n')) {
       const event = JSON.parse(line)
       if (event.phase === 'usage')
         return {
           organization: event.organization,
-          includedReviews: dir ? event.includedReviews : undefined,
-          billingPeriod: event.billingPeriod,
+          ...(dir && event.includedReviews ? { includedReviews: event.includedReviews } : {}),
+          ...(event.billingPeriod ? { billingPeriod: event.billingPeriod } : {}),
           fetched: Date.now()
         }
     }

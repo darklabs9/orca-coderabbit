@@ -2,6 +2,9 @@ import { html, render, useEffect, useState, useRef } from '../vendor/preact.mjs'
 import type { Finding, MR, Review, Scope, Context } from '../protocol'
 import { Icon } from './icon'
 import { mark } from './brand'
+import { Triage, Analytics, Meter, Overview, Files, Activity, type Index } from './dashboard'
+import { Capacity } from './capacity'
+import type { Usage } from '../protocol'
 import { css } from './style'
 
 const req = orca.plugin.request
@@ -65,6 +68,57 @@ function App() {
   const [reply, setReply] = useState('')
   const [text, setText] = useState('')
   const gen = useRef(0)
+  const [page, navigate] = useState('Triage'),
+    [tab, go] = useState('Overview')
+  const [index, stats] = useState<Index>({})
+  const [usage, setUsage] = useState<Usage | null | undefined>(undefined),
+    [tick, rerun] = useState(0)
+  const refill = () => rerun((v) => v + 1)
+  useEffect(() => {
+    if (!ctx) return
+    let live = true
+    setUsage(undefined)
+    req('cr.usage', { id: ctx.id }, { timeoutMs: 45000 }).then(
+      (v) => {
+        if (live) setUsage(v)
+      },
+      () => {
+        if (live) setUsage(null)
+      }
+    )
+    return () => {
+      live = false
+    }
+  }, [ctx, tick])
+  useEffect(() => {
+    let live = true
+    stats({})
+    const queue = mrs.slice()
+    async function next() {
+      while (live && queue.length) {
+        const m = queue.shift()!
+        const s = await req('cr.stats', m, { timeoutMs: 40000 }).catch(() => null)
+        if (live) stats((old) => (m.url in old ? old : { ...old, [m.url]: s }))
+      }
+    }
+    for (let i = 0; i < 3; i++) void next()
+    return () => {
+      live = false
+    }
+  }, [mrs])
+  useEffect(() => {
+    if (mr && review?.stats) stats((old) => ({ ...old, [mr.url]: review.stats! }))
+  }, [mr, review])
+  function visit(v: string) {
+    reset()
+    setMr(null)
+    setReview(ctx?.history[0] ?? null)
+    navigate(v)
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    if (modal === 'fix') document.querySelector('aside.fix')?.scrollIntoView({ block: 'nearest' })
+  }, [modal])
   const matching = !!ctx?.branch && (!mr || (mr.repo.toLowerCase() === ctx.repo && mr.branch === ctx.branch))
   function reset() {
     setIgnored([])
@@ -103,6 +157,7 @@ function App() {
     reset()
     setReview(null)
     setCtx(null)
+    navigate('Triage')
     setMrs([])
     setMr(null)
     void task('Loading reviews…', async (current) => {
@@ -114,21 +169,16 @@ function App() {
       const rows = await req('cr.inbox', { repo: c.repo, branch: c.branch })
       if (!current()) return
       setMrs(rows)
-      const own = rows.find((r) => r.repo.toLowerCase() === c.repo && r.branch === c.branch)
-      if (own) {
-        const result = await req('cr.load', own, { timeoutMs: 90000 })
-        if (current()) {
-          setMr(own)
-          setReview(result)
-        }
-      }
     })
   }, [focus, refresh])
-  function select(r: MR) {
+  function select(r: MR, target = 'Overview') {
     reset()
     void task('Loading CodeRabbit discussions…', async (current) => {
       const result = await req('cr.load', r, { timeoutMs: 90000 })
       if (current()) {
+        navigate('Detail')
+        go(target)
+        window.scrollTo(0, 0)
         setMr(r)
         setReview(result)
       }
@@ -267,14 +317,18 @@ function App() {
     </details>`
   }
   const nitpick = (f: Finding) => /nitpick|trivial/i.test(f.category + ' ' + f.severity)
-  return html`<main>
+  const detail = page === 'Detail' && mr && review
+  const threads = page === 'Review' || (detail && tab === 'Threads')
+  return html`<main class=${detail ? 'warm' : ''}>
     <header class="row">
-      ${logo}<strong class="grow">CodeRabbit</strong
+      ${logo}<strong>CodeRabbit</strong><span class="grow"></span>
+      <span class="org">${(ctx?.org || mrs[0]?.repo.split('/')[0] || 'CR').slice(0, 2).toUpperCase()}</span
+      ><span class="meta">${ctx?.org || mrs[0]?.repo.split('/')[0]}</span
       ><button
         title="Refresh"
         aria-label="Refresh"
         disabled=${!!busy}
-        onClick=${() => (mr ? select(mr) : setRefresh(refresh + 1))}
+        onClick=${() => (mr ? select(mr, tab) : setRefresh(refresh + 1))}
       >
         ${icon('refreshCw')}</button
       ><button
@@ -285,118 +339,162 @@ function App() {
         ${icon('externalLink')}
       </button>
     </header>
-    <details class="section" open>
-      <summary>${icon('chevronRight')} Review</summary>
-      <div class="row account">
-        <div class="avatar">${ctx?.username.slice(0, 1).toUpperCase() || 'C'}</div>
-        <div class="grow">
-          <strong>${ctx?.username || 'CodeRabbit CLI'}</strong>
-          <div class="meta">${ctx?.org || 'Local workspace'}</div>
-        </div>
-        <button class="link" onClick=${() => outside('https://app.coderabbit.ai/')}>
-          Account & usage ${icon('chevronRight', 12)}
-        </button>
-      </div>
-      <div class="controls">
-        <div class="branches">
-          <label
-            >Current<span>${branchIcon}<b title=${ctx?.branch}>${ctx?.branch || 'No branch'}</b></span></label
-          ><label
-            >Compare against<span
-              >${branchIcon}<input
-                aria-label="Compare against"
-                value=${base}
-                placeholder="Default branch"
-                onInput=${(e: Event) => setBase((e.target as HTMLInputElement).value)} /></span
-          ></label>
-        </div>
-        <label class="row"
-          >Changes to review<select
-            value=${scope}
-            onChange=${(e: Event) => setScope((e.target as HTMLSelectElement).value as Scope)}
+    ${
+      detail
+        ? html`<div class="detailhead">
+            <div class="row">
+              <button disabled=${!!busy} onClick=${() => visit('Triage')}>${icon('chevronLeft')} Triage</button
+              ><span class="opened">${mr.draft ? 'Draft' : 'Open'}</span><span class="grow"></span
+              ><button class="sub" onClick=${() => outside(mr.url)}>GitLab ↗</button>
+            </div>
+            <h3>${mr.title}</h3>
+            <div class="meta">${mr.repo} !${mr.iid} · ${mr.branch} → ${mr.base}</div>
+          </div>`
+        : null
+    }
+    <nav>
+      ${(detail ? ['Overview', 'Files', 'Threads', 'Activity'] : ['Triage', 'Review', 'Analytics']).map(
+        (v) =>
+          html`<button
+            disabled=${!!busy}
+            class=${(detail ? tab : page) === v ? 'active' : ''}
+            onClick=${() => {
+              if (detail) {
+                go(v)
+                setModal('')
+              } else visit(v)
+            }}
           >
-            ${Object.entries(scopes).map(([v, l]) => html`<option value=${v}>${l}</option>`)}
-          </select></label
-        >
-        <button
-          class="primary full"
-          disabled=${!ctx?.branch || !ctx.authenticated || !!busy}
-          onClick=${() => toggle('review')}
-        >
-          <span class="play">▷</span> Review ${scopes[scope].toLowerCase()}
-        </button>
-        ${
-          modal === 'review'
-            ? html`<aside>
-                Send ${scopes[scope].toLowerCase()} from <b>${ctx?.branch}</b> to CodeRabbit for review? This uses your
-                review allowance.
-                <div class="row">
-                  <button onClick=${() => setModal('')}>Cancel</button
-                  ><button class="primary" onClick=${run}>Start review</button>
-                </div>
-              </aside>`
-            : null
-        }
-        ${ctx && !ctx.authenticated ? html`<p>${ctx.loginError || 'Run coderabbit auth login in a terminal.'}</p>` : null}
-        <div class="row tools">
-          <button class="link" onClick=${() => toggle('files')}>
-            ${ctx?.files.length ?? 0} changed files ${icon('chevronDown', 12)}</button
-          ><span class="grow"></span
-          ><button onClick=${() => toggle('history')}>History ${icon('chevronDown', 12)}</button>
-        </div>
-        ${modal === 'files' ? html`<aside>${ctx?.files.map((f) => html`<code>${f}</code>`)}${!ctx?.files.length ? 'No tracked changes in the default comparison.' : null}</aside>` : null}
-        ${
-          modal === 'history'
-            ? html`<aside>
-                ${
-                  ctx?.history.length
-                    ? ctx.history.map(
-                        (r) =>
-                          html`<button
-                            onClick=${() => {
-                              reset()
-                              setMr(null)
-                              setReview(r)
-                            }}
-                          >
-                            ${date(r.date)} · ${r.findings.length} findings
-                          </button>`
-                      )
-                    : 'No local reviews saved for this branch.'
-                }
-              </aside>`
-            : null
-        }
-      </div>
-    </details>
-    <details class="section" open>
-      <summary>${icon('chevronRight')} GitLab reviews <span class="count">${mrs.length}</span></summary>
-      <div class="source">
-        <select
-          aria-label="GitLab merge request"
-          value=${mr ? mr.url : ''}
-          disabled=${!!busy}
-          onChange=${(e: Event) => {
-            const pick = mrs.find((m) => m.url === (e.target as HTMLSelectElement).value)
-            if (pick) select(pick)
-            else {
-              reset()
-              setMr(null)
-              setReview(ctx?.history[0] ?? null)
-            }
-          }}
-        >
-          <option value="">${mr ? 'Back to local review' : 'Select a merge request…'}</option>
-          ${mrs.map((m) => html`<option value=${m.url}>${m.repo.split('/').pop()}!${m.iid} · ${m.title}</option>`)}
-        </select>
-        ${mr ? html`<button class="link mr" onClick=${() => outside(mr.url)}>${icon('gitPullRequest')} ${mr.repo}!${mr.iid} ${icon('externalLink', 12)}</button>` : null}
-      </div>
-    </details>
+            ${v === 'Triage' ? icon('listChecks') : v === 'Review' ? icon('gitPullRequest') : v === 'Analytics' ? html`<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 1v13h13M6 11V6m4 5V2m4 9V7" /></svg>` : null}
+            ${v}${v === 'Threads' ? ' ' + findings.length : ''}
+          </button>`
+      )}
+    </nav>
     <div aria-live="polite">
       ${busy ? html`<p class="row">${icon('loaderCircle')} ${busy}</p>` : null}
       ${error ? html`<p class="error">${error}</p>` : null} ${note ? html`<p>${note}</p>` : null}
+    </div>
+    ${page === 'Triage' ? html`<${Triage} mrs=${mrs} index=${index} select=${select} busy=${!!busy} />` : null}
+    ${page === 'Analytics' ? html`<div class="overview"><${Capacity} /><${Meter} usage=${usage} refresh=${refill} /><${Analytics} mrs=${mrs} index=${index} /></div>` : null}
+    ${detail && tab === 'Overview' ? html`<${Overview} mr=${mr} review=${review} go=${go} />` : null}
+    ${detail && tab === 'Activity' ? html`<${Activity} review=${review} />` : null}
+    ${
+      page === 'Review'
+        ? html`<div>
+            <${Meter} usage=${usage} refresh=${refill} compact />
+            <details class="section" open>
+              <summary>${icon('chevronRight')} Review</summary>
+              <div class="row account">
+                <div class="avatar">${ctx?.username.slice(0, 1).toUpperCase() || 'C'}</div>
+                <div class="grow">
+                  <strong>${ctx?.username || 'CodeRabbit CLI'}</strong>
+                  <div class="meta">${ctx?.org || 'Local workspace'}</div>
+                </div>
+                <button class="link" onClick=${() => outside('https://app.coderabbit.ai/')}>
+                  Account & usage ${icon('chevronRight', 12)}
+                </button>
+              </div>
+              <div class="controls">
+                <div class="branches">
+                  <label
+                    >Current<span>${branchIcon}<b title=${ctx?.branch}>${ctx?.branch || 'No branch'}</b></span></label
+                  ><label
+                    >Compare against<span
+                      >${branchIcon}<input
+                        aria-label="Compare against"
+                        value=${base}
+                        placeholder="Default branch"
+                        onInput=${(e: Event) => setBase((e.target as HTMLInputElement).value)} /></span
+                  ></label>
+                </div>
+                <label class="row"
+                  >Changes to review<select
+                    value=${scope}
+                    onChange=${(e: Event) => setScope((e.target as HTMLSelectElement).value as Scope)}
+                  >
+                    ${Object.entries(scopes).map(([v, l]) => html`<option value=${v}>${l}</option>`)}
+                  </select></label
+                >
+                <button
+                  class="primary full"
+                  disabled=${!ctx?.branch || !ctx.authenticated || !!busy}
+                  onClick=${() => toggle('review')}
+                >
+                  <span class="play">▷</span> Review ${scopes[scope].toLowerCase()}
+                </button>
+                ${
+                  modal === 'review'
+                    ? html`<aside>
+                        Send ${scopes[scope].toLowerCase()} from <b>${ctx?.branch}</b> to CodeRabbit for review? This
+                        uses your review allowance.
+                        <div class="row">
+                          <button onClick=${() => setModal('')}>Cancel</button
+                          ><button class="primary" onClick=${run}>Start review</button>
+                        </div>
+                      </aside>`
+                    : null
+                }
+                ${ctx && !ctx.authenticated ? html`<p>${ctx.loginError || 'Run coderabbit auth login in a terminal.'}</p>` : null}
+                <div class="row tools">
+                  <button class="link" onClick=${() => toggle('files')}>
+                    ${ctx?.files.length ?? 0} changed files ${icon('chevronDown', 12)}</button
+                  ><span class="grow"></span
+                  ><button onClick=${() => toggle('history')}>History ${icon('chevronDown', 12)}</button>
+                </div>
+                ${modal === 'files' ? html`<aside>${ctx?.files.map((f) => html`<code>${f}</code>`)}${!ctx?.files.length ? 'No tracked changes in the default comparison.' : null}</aside>` : null}
+                ${
+                  modal === 'history'
+                    ? html`<aside>
+                        ${
+                          ctx?.history.length
+                            ? ctx.history.map(
+                                (r) =>
+                                  html`<button
+                                    onClick=${() => {
+                                      reset()
+                                      setMr(null)
+                                      setReview(r)
+                                    }}
+                                  >
+                                    ${date(r.date)} · ${r.findings.length} findings
+                                  </button>`
+                              )
+                            : 'No local reviews saved for this branch.'
+                        }
+                      </aside>`
+                    : null
+                }
+              </div>
+            </details>
+            <details class="section" open>
+              <summary>${icon('chevronRight')} GitLab reviews <span class="count">${mrs.length}</span></summary>
+              <div class="source">
+                <select
+                  aria-label="GitLab merge request"
+                  value=${mr ? mr.url : ''}
+                  disabled=${!!busy}
+                  onChange=${(e: Event) => {
+                    const pick = mrs.find((m) => m.url === (e.target as HTMLSelectElement).value)
+                    if (pick) select(pick)
+                    else {
+                      reset()
+                      setMr(null)
+                      setReview(ctx?.history[0] ?? null)
+                    }
+                  }}
+                >
+                  <option value="">${mr ? 'Back to local review' : 'Select a merge request…'}</option>
+                  ${mrs.map((m) => html`<option value=${m.url}>${m.repo.split('/').pop()}!${m.iid} · ${m.title}</option>`)}
+                </select>
+                ${mr ? html`<button class="link mr" onClick=${() => outside(mr.url)}>${icon('gitPullRequest')} ${mr.repo}!${mr.iid} ${icon('externalLink', 12)}</button>` : null}
+              </div>
+            </details>
+          </div>`
+        : null
+    }
+    <div>
       ${
-        review
+        threads && review
           ? html`<div class="status">
               <span class="row"
                 >${icon(review.status.includes('incomplete') ? 'circleAlert' : review.date ? 'circleCheck' : 'circleDashed')}
@@ -414,7 +512,7 @@ function App() {
           : null
       }
     </div>
-    ${findings.length ? html`<div class="row fixes"><button class="outline" disabled=${!open.length} onClick=${() => fix(open)}>${spark} Fix all issues</button><span class="grow"></span><button onClick=${() => setShowIgnored(!showIgnored)}>${showIgnored ? 'Open only' : 'Show all'} (${showIgnored ? open.length : findings.length})</button></div>` : null}
+    ${threads && findings.length ? html`<div class="row fixes"><button class="outline" disabled=${!open.length} onClick=${() => fix(open)}>${spark} Fix all issues</button><span class="grow"></span><button onClick=${() => setShowIgnored(!showIgnored)}>${showIgnored ? 'Open only' : 'Show all'} (${showIgnored ? open.length : findings.length})</button></div>` : null}
     ${
       modal === 'fix'
         ? html`<aside class="fix">
@@ -475,12 +573,16 @@ function App() {
           </aside>`
         : null
     }
-    ${group(
-      'Findings',
-      visible.filter((f) => !nitpick(f)),
-      true
-    )}
-    ${group('Nitpicks', visible.filter(nitpick), false)}
+    ${detail && tab === 'Files' ? html`<${Files} mr=${mr} review=${review} finding=${finding} />` : null}
+    ${
+      threads &&
+      group(
+        'Findings',
+        visible.filter((f) => !nitpick(f)),
+        true
+      )
+    }
+    ${threads && group('Nitpicks', visible.filter(nitpick), false)}
   </main>`
 }
 const style = document.createElement('style')

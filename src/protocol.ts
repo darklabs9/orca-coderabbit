@@ -10,8 +10,41 @@ export type Finding = {
   url: string
   replies: string[]
 }
-export type MR = { repo: string; iid: number; title: string; url: string; branch: string; base: string }
-export type Review = { date: string; status: string; findings: Finding[]; summary: string; url: string }
+export type MR = {
+  repo: string
+  iid: number
+  title: string
+  url: string
+  branch: string
+  base: string
+  author?: string
+  name?: string
+  updated?: string
+  description?: string
+  mine?: boolean
+  draft?: boolean
+}
+export type Stats = {
+  counts: Record<string, number>
+  open: number
+  resolved: number
+  security: number
+  risk: string
+  checks: string[]
+  changeStack: string
+  truncated?: boolean
+}
+export type Activity = { who: string; date: string; body: string; kind: string; url: string }
+export type Diff = { file: string; status: string; diff: string; limited: boolean }
+export type Review = {
+  date: string
+  status: string
+  findings: Finding[]
+  summary: string
+  url: string
+  stats?: Stats
+  activity?: Activity[]
+}
 export type Scope = 'all' | 'committed' | 'uncommitted'
 export type Context = {
   id: string
@@ -25,11 +58,37 @@ export type Context = {
   history: Review[]
   loginError: string
 }
+export type CapacityData = {
+  asOf: string
+  rate: number
+  used: number
+  threshold: number
+  history?: string[]
+  days?: [string, number, number][]
+  log?: string[]
+}
+export type Usage = {
+  organization: string
+  includedReviews?: {
+    state: string
+    repository?: string
+    remaining?: number
+    limit?: number
+    rollingWindowMs?: number
+    fullCapacityInMs?: number
+  }
+  billingPeriod?: { state: string; user?: string; reviewsCount?: number; spendCents?: number; resetsAt?: string }
+  fetched: number
+}
 export type Local = Pick<Context, 'id' | 'branch'>
 declare module 'orca' {
   interface PluginRequests {
     'cr.context': { input: { id: string; branch: string; name: string }; output: Context }
     'cr.inbox': { input: { repo: string; branch: string }; output: MR[] }
+    'cr.capacity': { input: { paste: string }; output: CapacityData | null }
+    'cr.usage': { input: { id: string }; output: Usage }
+    'cr.stats': { input: MR; output: Stats }
+    'cr.files': { input: MR; output: { rows: Diff[]; more: boolean } }
     'cr.load': { input: MR; output: Review }
     'cr.review': { input: Local & { scope: Scope; base: string }; output: Review }
     'cr.open': { input: Local & { file: string; line: number | null }; output: boolean }

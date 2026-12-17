@@ -1,10 +1,11 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { createHash } from 'node:crypto'
-import { realpath } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { readFile, realpath } from 'node:fs/promises'
 import { resolve, relative, isAbsolute } from 'node:path'
 import { git, run } from './server/exec.ts'
 import { host, slugOf } from './server/gitlab.ts'
-import { inbox, readMR, review, thread } from './server/reviews.ts'
+import { inbox, readMR, review, thread, snapshot, diffs } from './server/reviews.ts'
 import type { Local, Review } from './protocol.ts'
 
 export default function activate(orca: OrcaWorkerApi) {
@@ -82,7 +83,49 @@ export default function activate(orca: OrcaWorkerApi) {
     }
   })
   orca.panels.handle('cr.inbox', ({ repo, branch }) => inbox(repo, branch))
+  orca.panels.handle('cr.capacity', async ({ paste }) => {
+    const key = 'review-capacity'
+    if (paste) {
+      const rate = /(\d+)\s+reviews?\/hour/i.exec(paste)
+      const used = /(\d+)\s+out of\s+(\d+)\s+reviews?\s+used/i.exec(paste)
+      if (!rate || !used || !Number(used[2]))
+        throw Error('Copy the refill rate card including reviews/hour and reviews used.')
+      const data = {
+        rate: Number(rate[1]),
+        used: Number(used[1]),
+        threshold: Number(used[2]),
+        asOf: new Date().toLocaleString()
+      }
+      await orca.host.call('storage.set', { key, value: JSON.stringify(data) })
+      return data
+    }
+    const { value } = await orca.host.call('storage.get', { key })
+    if (typeof value === 'string') return JSON.parse(value)
+    const path = resolve(homedir(), 'Library/Application Support/orca-coderabbit/usage.json')
+    try {
+      return JSON.parse(await readFile(path, 'utf8'))
+    } catch {
+      return null
+    }
+  })
+  orca.panels.handle('cr.usage', async ({ id }) => {
+    const dir = (await rows()).find((w) => w.id === id)?.path
+    const out = await run('coderabbit', ['usage', '--agent'], { cwd: dir ?? process.env.HOME })
+    for (const line of out.trim().split('\n')) {
+      const event = JSON.parse(line)
+      if (event.phase === 'usage')
+        return {
+          organization: event.organization,
+          includedReviews: dir ? event.includedReviews : undefined,
+          billingPeriod: event.billingPeriod,
+          fetched: Date.now()
+        }
+    }
+    throw Error('No usage data returned by CodeRabbit.')
+  })
   orca.panels.handle('cr.load', readMR)
+  orca.panels.handle('cr.stats', snapshot)
+  orca.panels.handle('cr.files', diffs)
   orca.panels.handle('cr.thread', ({ mr, thread: key, action, body }) => thread(mr, key, action, body))
   orca.panels.handle('cr.review', async (input) => {
     const dir = await checked(input)

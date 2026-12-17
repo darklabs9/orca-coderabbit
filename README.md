@@ -2,7 +2,7 @@
 
 An unofficial [Orca](https://orca.dev) sidebar for the [CodeRabbit CLI](https://docs.coderabbit.ai/cli/) and CodeRabbit discussions on self-managed GitLab.
 
-<img src="assets/sidebar.png" alt="CodeRabbit panel with three findings grouped by file and a collapsed Nitpicks section" width="410">
+<img src="assets/sidebar.png" alt="Triage cards showing sample GitLab requests and open findings" width="410">
 
 ## Install
 
@@ -17,6 +17,9 @@ orca plugin install darklabs9/orca-coderabbit
 Review Orca’s fingerprint and access prompt. Open **CodeRabbit** in the sidebar.
 
 ## Review
+
+- **Triage** opens first. Search, switch repositories or filter to actionable requests. Priority is a local approximation. Critical findings map to P1, major findings or failed checks to P2, and other open findings to P3. Security matches the word “security” in the first three lines of a finding. Cards use up to 100 recent notes per request. Select a card to see its overview, file diffs, threads and activity. Viewed files are tracked within the current Files view. Diffs are capped at 100 files, 60,000 characters per file and 240,000 characters overall.
+- **Analytics** shows counts for loaded open GitLab requests. The CLI and billing card reads `coderabbit usage --agent` on workspace load and manual refresh. [Git platform review rates](https://docs.coderabbit.ai/management/review-usage-dashboard) are separate. Open the live dashboard and paste its refill card to save a timestamped snapshot. The worker stores only numeric values and the import time. An optional local initial snapshot at `~/Library/Application Support/orca-coderabbit/usage.json` follows `CapacityData` in src/protocol.ts. A new paste supersedes that snapshot. No browser cookies or API keys are imported.
 
 - **Local** follows the focused workspace. Pick a base and all, committed or uncommitted tracked changes. Confirming a review runs `coderabbit review --agent` and sends the selected code to CodeRabbit under your account. Normal review limits apply. No extra-credit flag is passed.
 - **GitLab reviews** shows current-branch merge requests and up to 40 recent open merge requests you authored. It reads threads started by `coderabbitai` and lets you reply, resolve or reopen them. These actions update GitLab. The date indicates bot activity, not proof of review coverage for the latest commit.
@@ -37,4 +40,4 @@ orca plugin test . --json
 orca plugin check . --json
 ```
 
-The screenshot uses sample data. This plugin is independent of CodeRabbit and Orca. The [CodeRabbit mark](https://www.coderabbit.ai/press-kit/coderabbit-mark-orange.svg) belongs to CodeRabbit and identifies the integration. Sidebar design follows the [CodeRabbit IDE interface](https://docs.coderabbit.ai/ide/). MIT-licensed worker helpers and icons derive from [ablause/orca-github-pull-requests](https://github.com/ablause/orca-github-pull-requests) and [darklabs9/orca-gitlab-merge-requests](https://github.com/darklabs9/orca-gitlab-merge-requests). See [LICENSE](LICENSE) and the vendor licenses in `src/vendor`.
+The screenshot uses sample data. This plugin is independent of CodeRabbit and Orca. The [CodeRabbit mark](https://www.coderabbit.ai/press-kit/coderabbit-mark-orange.svg) belongs to CodeRabbit and identifies the integration. The panel adapts CodeRabbit’s web triage and [IDE review controls](https://docs.coderabbit.ai/ide/) for a narrow sidebar. MIT-licensed worker helpers and icons derive from [ablause/orca-github-pull-requests](https://github.com/ablause/orca-github-pull-requests) and [darklabs9/orca-gitlab-merge-requests](https://github.com/darklabs9/orca-gitlab-merge-requests). See [LICENSE](LICENSE) and the vendor licenses in `src/vendor`.

@@ -69,3 +69,24 @@ test('nested projects are scoped to the configured host', () => {
 test('invalid discussion IDs fail before a request', async () => {
   await assert.rejects(thread(mr, '../../a', 'reply', 'hello'), /Invalid discussion/)
 })
+test('report open severity counts and failed checks separately from resolved issues', () => {
+  const report = fromDiscussions(mr, [
+    row,
+    { notes: [{ ...note, resolved: true }] },
+    {
+      notes: [
+        {
+          ...note,
+          position: null,
+          resolvable: false,
+          body: '## Summary by CodeRabbit\n\nRelease notes\n<details>\n**Merge Risk:** **🟡 Moderate**\n| ![Warning](https://example.com/check.svg)&nbsp;Coverage | Explain |'
+        }
+      ]
+    }
+  ])
+  assert.equal(report.stats?.risk, 'Moderate')
+  assert.equal(report.stats?.open, 1)
+  assert.equal(report.stats?.counts.major, 1)
+  assert.equal(report.stats?.resolved, 1)
+  assert.equal(report.stats?.checks[0], 'Warning · Coverage')
+})

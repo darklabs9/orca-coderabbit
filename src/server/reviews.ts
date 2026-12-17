@@ -1,4 +1,4 @@
-import type { MR, Review, Finding, Scope } from '../protocol.ts'
+import type { MR, Review, Finding, Scope, Stats, Activity } from '../protocol.ts'
 import { api, viewer, pathOf, pages, project, listPage, type Raw } from './gitlab.ts'
 import { run, git } from './exec.ts'
 const bot = 'coderabbitai'
@@ -29,6 +29,63 @@ export function parseNote(note: Raw, discussion: Raw, url: string): Finding {
     replies: discussion.notes.slice(1).map((n: Raw) => '@' + n.author.username + ' · ' + n.body.slice(0, 1500))
   }
 }
+export function stats(notes: Raw[]): Stats {
+  const counts: Record<string, number> = {}
+  let open = 0,
+    resolved = 0,
+    security = 0,
+    risk = '',
+    changeStack = ''
+  const checks: string[] = []
+  for (const n of notes) {
+    if (n.author?.username !== bot || n.system) continue
+    const body = n.body as string
+    if (n.resolvable || n.position) {
+      if (n.resolved) {
+        resolved++
+        continue
+      }
+      open++
+      const severity = parseNote(n, { notes: [n] }, '').severity.toLowerCase()
+      counts[severity] = (counts[severity] ?? 0) + 1
+      if (/\bsecurity\b/i.test(body.split('\n').slice(0, 3).join(' '))) security++
+    } else {
+      risk ||=
+        /Merge Risk:\s*(?:<\/strong>\s*<strong>|\*+\s*\*+)[^a-z]*(very low|very high|moderate|medium|low|high|critical)\b/i.exec(
+          body
+        )?.[1] ?? ''
+      changeStack ||= (/https:\/\/app\.coderabbit\.ai\/change-stack\/[^\s"'<>)]+/.exec(body)?.[0] ?? '').replaceAll(
+        '&amp;',
+        '&'
+      )
+      if (!checks.length)
+        for (const m of body.matchAll(/!\[(Error|Warning)\]\([^)]+\)(?:&nbsp;|\s)*([^|\n]+)/g))
+          checks.push(m[1] + ' · ' + m[2]!.trim().slice(0, 100))
+    }
+  }
+  return { counts, open, resolved, security, risk, checks, changeStack }
+}
+export async function snapshot(mr: MR) {
+  const { rows, more } = await listPage(pathOf(mr.repo, mr.iid) + '/notes')
+  return { ...stats(rows), truncated: more }
+}
+export async function diffs(mr: MR) {
+  const { rows, more } = await listPage(pathOf(mr.repo, mr.iid) + '/diffs')
+  let budget = 240000
+  return {
+    more,
+    rows: rows.map((r) => {
+      const diff = (r.diff || '').slice(0, Math.min(60000, budget))
+      budget -= diff.length
+      return {
+        file: r.new_path,
+        status: r.new_file ? 'A' : r.deleted_file ? 'D' : r.renamed_file ? 'R' : 'M',
+        diff,
+        limited: !diff || diff.length < r.diff.length || !!r.collapsed || !!r.too_large
+      }
+    })
+  }
+}
 export function fromDiscussions(mr: MR, rows: Raw[]): Review {
   const findings: Finding[] = []
   let date = '',
@@ -47,7 +104,32 @@ export function fromDiscussions(mr: MR, rows: Raw[]): Review {
         .slice(0, 4000)
     }
   }
-  return { date, status: date ? 'CodeRabbit activity' : 'No CodeRabbit review yet', summary, url: mr.url, findings }
+  const notes = rows.flatMap((d) => d.notes).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+  const activity: Activity[] = notes.slice(0, 100).map((n) => ({
+    who: n.author?.username ?? 'GitLab',
+    date: n.created_at,
+    kind: n.system
+      ? /commit/i.test(n.body)
+        ? 'Commits'
+        : 'Housekeeping'
+      : n.author?.username === bot
+        ? 'CodeRabbit'
+        : 'Comments',
+    body: n.body
+      .replace(/<!--[\s\S]*?-->|<[^>]+>|\*\*/g, '')
+      .trim()
+      .slice(0, 300),
+    url: mr.url + '#note_' + n.id
+  }))
+  return {
+    date,
+    stats: stats(notes),
+    activity,
+    status: date ? 'CodeRabbit activity' : 'No CodeRabbit review yet',
+    summary,
+    url: mr.url,
+    findings
+  }
 }
 export async function readMR(mr: MR) {
   const rows = await pages(pathOf(mr.repo, mr.iid) + '/discussions', 500)
@@ -88,7 +170,16 @@ export async function inbox(repo: string, branch: string) {
           title: r.title,
           url: r.web_url,
           branch: r.source_branch,
-          base: r.target_branch
+          base: r.target_branch,
+          author: r.author.username,
+          name: r.author.name,
+          mine: r.author.id === user.id,
+          draft: r.draft,
+          updated: r.updated_at,
+          description: (r.description ?? '')
+            .replace(/<!--[\s\S]*?-->|<[^>]+>|^#+.*$|[*`]/gm, '')
+            .trim()
+            .slice(0, 300)
         }
       ])
     ).values()

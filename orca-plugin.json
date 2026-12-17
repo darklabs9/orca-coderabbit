@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "coderabbit-review",
   "name": "CodeRabbit for Orca",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Review local changes with CodeRabbit and triage CodeRabbit discussions from self-managed GitLab. Unofficial integration.",
   "author": {
     "name": "darklabs9"
@@ -46,6 +46,6 @@
   "icon": "assets/icon.png",
   "cover": {
     "path": "assets/cover.png",
-    "alt": "CodeRabbit for Orca showing review controls and findings grouped by file"
+    "alt": "CodeRabbit for Orca showing the triage queue for GitLab merge requests"
   }
 }

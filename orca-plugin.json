@@ -1,0 +1,51 @@
+{
+  "manifestVersion": 2,
+  "id": "coderabbit-review",
+  "name": "CodeRabbit for Orca",
+  "version": "0.1.0",
+  "description": "Review local changes with CodeRabbit and triage CodeRabbit discussions from self-managed GitLab. Unofficial integration.",
+  "author": {
+    "name": "darklabs9"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/darklabs9/orca-coderabbit",
+  "engines": {
+    "orca": ">=1.4.260"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "review",
+        "title": "CodeRabbit",
+        "icon": "cloud",
+        "entry": "src/web/main.ts",
+        "ui": "html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "terminal:send"
+    },
+    {
+      "kind": "storage:own"
+    }
+  ],
+  "icon": "assets/icon.png",
+  "cover": {
+    "path": "assets/cover.png",
+    "alt": "CodeRabbit for Orca showing review controls and findings grouped by file"
+  }
+}

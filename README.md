@@ -1,0 +1,40 @@
+# CodeRabbit for Orca
+
+An unofficial [Orca](https://orca.dev) sidebar for the [CodeRabbit CLI](https://docs.coderabbit.ai/cli/) and CodeRabbit discussions on self-managed GitLab.
+
+<img src="assets/sidebar.png" alt="CodeRabbit panel with three findings grouped by file and a collapsed Nitpicks section" width="410">
+
+## Install
+
+Use Orca 1.4.260 or later, Git, a current CodeRabbit CLI and an authenticated GitLab CLI. The plugin reads the GitLab host from `GITLAB_HOST` or `glab config get host`. Use the same host as your workspace origin.
+
+```sh
+coderabbit auth status
+glab config get host
+orca plugin install darklabs9/orca-coderabbit
+```
+
+Review Orca’s fingerprint and access prompt. Open **CodeRabbit** in the sidebar.
+
+## Review
+
+- **Local** follows the focused workspace. Pick a base and all, committed or uncommitted tracked changes. Confirming a review runs `coderabbit review --agent` and sends the selected code to CodeRabbit under your account. Normal review limits apply. No extra-credit flag is passed.
+- **GitLab reviews** shows current-branch merge requests and up to 40 recent open merge requests you authored. It reads threads started by `coderabbitai` and lets you reply, resolve or reopen them. These actions update GitLab. The date indicates bot activity, not proof of review coverage for the latest commit.
+- **Fix with AI** builds an editable prompt from one finding. **Fix all issues** includes open findings and nitpicks. Copy the text or send it to an agent in the matching workspace. Review the prompt before sending. This action does not mark the discussion resolved.
+- **Ignore** hides a finding until you refresh or switch reviews. **Show all** includes hidden and resolved items. **History** stores up to five local review results per branch in the plugin’s private storage, subject to size limits.
+
+## Access and limits
+
+The trusted worker runs as your local user. It reads workspace and agent metadata, opens source files and can type into an agent terminal. It uses Git, glab, coderabbit and orca on the host. It does not read terminal output. The panel displays review text and links to GitLab for the full Markdown, images and bot diagnostics. Up to 500 GitLab discussions are read per merge request. Very large results can exceed Orca's message size. Local file and agent actions require the corresponding branch. No changes to `.coderabbit.yaml` are needed.
+
+## Development
+
+```sh
+npm ci
+orca plugin types . --json
+npm run check
+orca plugin test . --json
+orca plugin check . --json
+```
+
+The screenshot uses sample data. This plugin is independent of CodeRabbit and Orca. The [CodeRabbit mark](https://www.coderabbit.ai/press-kit/coderabbit-mark-orange.svg) belongs to CodeRabbit and identifies the integration. Sidebar design follows the [CodeRabbit IDE interface](https://docs.coderabbit.ai/ide/). MIT-licensed worker helpers and icons derive from [ablause/orca-github-pull-requests](https://github.com/ablause/orca-github-pull-requests) and [darklabs9/orca-gitlab-merge-requests](https://github.com/darklabs9/orca-gitlab-merge-requests). See [LICENSE](LICENSE) and the vendor licenses in `src/vendor`.

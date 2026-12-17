@@ -6,11 +6,13 @@ import { resolve, relative, isAbsolute } from 'node:path'
 import { git, run } from './server/exec.ts'
 import { host, slugOf } from './server/gitlab.ts'
 import { inbox, readMR, review, thread, snapshot, diffs } from './server/reviews.ts'
+import { registerActivity } from './server/activity.ts'
 import { registerPause } from './server/pause.ts'
 import type { Local, Review } from './protocol.ts'
 
 export default function activate(orca: OrcaWorkerApi) {
   registerPause(orca)
+  registerActivity(orca)
   const active = new Set<string>()
   const rows = async () =>
     (await orca.host.call('workspace.list', {})).workspaces.filter((w) => !w.hostId || w.hostId === 'local')

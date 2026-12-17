@@ -8,6 +8,12 @@ function command(n: Raw): 'pause' | 'resume' | undefined {
   if (m) return m[1]!.toLowerCase() === 'resume' ? 'resume' : 'pause'
 }
 
+export function isBlocked(body: string) {
+  return /## Review limit reached|<!-- This is an auto-generated comment: rate limited by coderabbit\.ai -->/i.test(
+    body
+  )
+}
+
 export function signals(notes: Raw[]) {
   let limit: LimitNotice | undefined
   let latest: Raw | undefined
@@ -16,8 +22,7 @@ export function signals(notes: Raw[]) {
     if (n.author?.username !== 'coderabbitai' || n.system || n.position || n.resolvable) continue
     const at = Date.parse(n.updated_at || n.created_at)
     if (!Number.isFinite(at) || (limit && at <= limit.at)) continue
-    const blocked =
-      /## Review limit reached|<!-- This is an auto-generated comment: rate limited by coderabbit.ai -->/i.test(n.body)
+    const blocked = isBlocked(n.body)
     const left = /(\d+) included reviews? remains? after this review/i.exec(n.body)
     if (!blocked && !left) continue
     const delay = blocked && /wait (\d+) (minute|second|hour)s? for your next included review/i.exec(n.body)

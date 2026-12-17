@@ -25,6 +25,15 @@ export type MR = {
   draft?: boolean
 }
 export type LimitNotice = { at: number; remaining: number; retryAt?: number; rate?: number }
+export type Report = LimitNotice & {
+  note: number
+  limited: boolean
+  repo: string
+  iid: number
+  url: string
+  title: string
+}
+export type ReviewUsage = { events: Report[]; checked: number; scanned: number; failed: number; partial: boolean }
 export type Control = { repo: string; iid: number; url: string; action: 'pause' | 'resume' | 'cancel'; until?: number }
 export type Timer = { url: string; until: number; note: number; user: number; repo: string; iid: number }
 export type TimerState = { timer?: Timer; message?: string }
@@ -94,6 +103,7 @@ declare module 'orca' {
     'cr.timer': { input: {}; output: TimerState }
     'cr.context': { input: { id: string; branch: string; name: string }; output: Context }
     'cr.inbox': { input: { repo: string; branch: string }; output: MR[] }
+    'cr.activity': { input: { force: boolean }; output: ReviewUsage }
     'cr.capacity': { input: { paste: string }; output: CapacityData | null }
     'cr.projects': { input: {}; output: RepoChoice[] }
     'cr.usage': { input: { id: string; projectId?: string }; output: Usage }

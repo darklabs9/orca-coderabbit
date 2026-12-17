@@ -6,7 +6,7 @@ import { Triage, Analytics, Meter, Overview, Files, Activity, type Index } from 
 import { Commands } from './commands'
 import { Pause } from './pause'
 import { Capacity } from './capacity'
-import type { Usage } from '../protocol'
+import type { ReviewUsage, Usage } from '../protocol'
 import { css } from './style'
 
 const req = orca.plugin.request
@@ -75,6 +75,51 @@ function App() {
   const [index, stats] = useState<Index>({})
   const [usage, setUsage] = useState<Usage | null | undefined>(undefined),
     [tick, rerun] = useState(0)
+  const [reports, report] = useState<ReviewUsage | null>(null)
+  const [checking, check] = useState(false)
+  const [reportError, warn] = useState('')
+  const [revision, refreshAnalytics] = useState(0)
+  const update = () => refreshAnalytics((v) => v + 1)
+  useEffect(() => {
+    if (page !== 'Analytics') return
+    const timer = setInterval(update, 300000)
+    return () => clearInterval(timer)
+  }, [page])
+  useEffect(() => {
+    if (page !== 'Analytics' || !ctx) return
+    let live = true
+    check(true)
+    warn('')
+    req('cr.activity', { force: revision > 0 }, { timeoutMs: 150000 })
+      .then(
+        (result) => {
+          if (live && result) report(result)
+        },
+        () => {
+          if (live) warn('GitLab activity unavailable. Check glab and retry.')
+        }
+      )
+      .finally(() => {
+        if (live) check(false)
+      })
+    if (revision > 0) {
+      rerun((v) => v + 1)
+      req('cr.inbox', { repo: ctx.repo, branch: ctx.branch }, { timeoutMs: 45000 }).then(
+        (rows) => {
+          if (live) {
+            setMrs(rows)
+            setError('')
+          }
+        },
+        () => {
+          if (live) setError('Could not refresh open merge requests. Showing previous results.')
+        }
+      )
+    }
+    return () => {
+      live = false
+    }
+  }, [ctx, page, revision])
   const refill = () => rerun((v) => v + 1)
   useEffect(() => {
     if (!ctx) return
@@ -162,6 +207,8 @@ function App() {
     reset()
     setReview(null)
     setCtx(null)
+    report(null)
+    refreshAnalytics(0)
     navigate('Triage')
     setMrs([])
     setMr(null)
@@ -332,8 +379,8 @@ function App() {
       ><button
         title="Refresh"
         aria-label="Refresh"
-        disabled=${!!busy}
-        onClick=${() => (mr ? select(mr, tab) : setRefresh(refresh + 1))}
+        disabled=${!!busy || (page === 'Analytics' && checking)}
+        onClick=${() => (page === 'Analytics' ? update() : mr ? select(mr, tab) : setRefresh(refresh + 1))}
       >
         ${icon('refreshCw')}</button
       ><button
@@ -392,7 +439,7 @@ function App() {
     />
     ${page === 'Commands' ? html`<${Commands} />` : null}
     ${page === 'Triage' ? html`<${Triage} mrs=${mrs} index=${index} select=${select} busy=${!!busy} />` : null}
-    ${page === 'Analytics' ? html`<div class="overview"><${Capacity} usage=${usage} refresh=${refill} mrs=${mrs} /><${Analytics} mrs=${mrs} index=${index} /></div>` : null}
+    ${page === 'Analytics' ? html`<div class="overview"><${Capacity} reports=${reports} checking=${checking} update=${update} errorText=${reportError} usage=${usage} refresh=${refill} mrs=${mrs} /><${Analytics} select=${select} mrs=${mrs} index=${index} /></div>` : null}
     ${detail && tab === 'Overview' ? html`<${Overview} mr=${mr} review=${review} go=${go} />` : null}
     ${detail && tab === 'Activity' ? html`<${Activity} review=${review} />` : null}
     ${

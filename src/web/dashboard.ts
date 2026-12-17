@@ -182,7 +182,48 @@ export function Meter({
     }
   </div>`
 }
-export function Analytics({ mrs, index }: Props) {
+export function Analytics({ mrs, index, select }: Props & { select: (mr: MR, tab?: string) => void }) {
+  const [metric, choose] = useState('')
+  const toggle = (name: string) => choose(metric === name ? '' : name)
+  const repositories = 'Active repositories',
+    requests = 'Open merge requests'
+  const isList = metric === repositories || metric === requests
+  function count(m: MR) {
+    const s = index[m.url]
+    return isList
+      ? 1
+      : metric === 'Open threads'
+        ? s?.open
+        : metric === 'Resolved threads'
+          ? s?.resolved
+          : s?.counts[metric]
+  }
+  const matching = mrs.filter(count)
+  const row = (m: MR) =>
+    html`<button class="event" onClick=${() => select(m, isList ? 'Overview' : 'Threads')}>
+      <span class="row"><strong class="grow">${m.repo} !${m.iid}</strong>${isList ? '' : count(m)} ›</span
+      ><span>${m.title}</span>
+    </button>`
+  const list = metric
+    ? html`<section class="tile">
+        <div class="row">
+          <strong class="grow">${metric} · ${matching.length} MRs</strong
+          ><button class="link" onClick=${() => choose('')}>Close</button>
+        </div>
+        ${
+          metric === repositories
+            ? [...new Set(mrs.map((m) => m.repo))].map((repo) => {
+                const group = mrs.filter((m) => m.repo === repo)
+                return html`<details class="log">
+                  <summary>${repo} · ${group.length}</summary>
+                  ${group.map(row)}
+                </details>`
+              })
+            : matching.map(row)
+        }
+        ${!matching.length ? 'No matching open MRs.' : null}
+      </section>`
+    : null
   const stats = Object.values(index).filter((s): s is Stats => !!s)
   const sum = (f: (s: Stats) => number) => stats.reduce((n, s) => n + f(s), 0)
   const open = sum((s) => s.open)
@@ -208,30 +249,32 @@ export function Analytics({ mrs, index }: Props) {
     </div>
     <div class="metrics">
       ${[
-        ['Active repositories', new Set(mrs.map((m) => m.repo)).size],
-        ['Open merge requests', mrs.length],
+        [repositories, new Set(mrs.map((m) => m.repo)).size],
+        [requests, mrs.length],
         ['Open threads', open],
         ['Resolved threads', sum((s) => s.resolved)]
       ].map(
         ([l, n]) =>
-          html`<div class="tile">
+          html`<button class="tile" aria-expanded=${metric === l} onClick=${() => toggle(String(l))}>
             <strong>${l}</strong>
             <div class="number">${n}</div>
-          </div>`
+          </button>`
       )}
     </div>
+    ${isList || metric.endsWith('threads') ? list : null}
     <div class="tile">
       <strong>Open review comments by severity</strong>${
         open
           ? html`<div class="chart row">
               <div class="ring" style=${{ background: 'conic-gradient(' + fill + ')' }}><b>${open}</b></div>
               <div class="grow">
-                ${slices.map((s) => html`<div class="row legend"><i style=${{ background: s.color }}></i><span class="grow">${s.label}</span> ${s.n} · ${Math.round((100 * s.n) / open)}%</div>`)}
+                ${slices.map((s) => html`<button class="row legend" aria-pressed=${metric === s.label} onClick=${() => toggle(s.label)}><i style=${{ background: s.color }}></i><span class="grow">${s.label}</span> ${s.n} · ${Math.round((100 * s.n) / open)}%</button>`)}
               </div>
             </div>`
           : html`<p>No open comments in this sample.</p>`
       }
-    </div>`
+    </div>
+    ${!isList && !metric.endsWith('threads') ? list : null}`
 }
 export function Overview({ mr, review, go }: { mr: MR; review: Review; go: (t: string) => void }) {
   const s = review.stats

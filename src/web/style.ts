@@ -163,8 +163,19 @@ h3{font-size:14px;font-weight:590;margin:0}
 .bar div{background:#48ddb0}
 .period{padding-top:8px;border-top:1px solid var(--border)}
 .daily{height:115px;display:flex;gap:2px;margin:12px 0 5px;background:repeating-linear-gradient(0deg,var(--border),transparent 1px,transparent 25%)}
-.daily>div{flex:1;display:flex;justify-content:end;flex-direction:column}
-.daily>div div:first-child,.daily>div div:first-child[style*="height: 0%"]+div{border-radius:3px 3px 0 0}
+.daily button{flex:1;padding:0;gap:0;justify-content:end;flex-direction:column;align-items:stretch;border-radius:3px}
+.daily span:first-child{border-radius:3px 3px 0 0}
+.daily button[aria-pressed=true],.metrics button[aria-expanded=true],button.legend[aria-pressed=true]{outline:1px solid var(--accent);background:var(--hover)}
+.metrics button{display:block;text-align:left;font-size:12px}
+.rate{font-size:19px}
+.source{padding:0;justify-content:start;overflow-wrap:anywhere}
+.log summary:before{content:"›";color:var(--muted)}
+.log[open]>summary:before{transform:rotate(90deg)}
+.log input.search{width:100%;margin:8px 0}
+.log .desc{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.log,.event{overflow-wrap:anywhere}
+button.legend{padding:5px}
+.chart button.legend{width:100%;text-align:left}
 .log>div,.log summary{padding:8px 2px;border-bottom:1px solid var(--border)}
 .log>div{font-size:11px;color:var(--muted)}
 .tree{max-height:158px;overflow:auto}

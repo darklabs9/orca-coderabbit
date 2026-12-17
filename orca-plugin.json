@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "coderabbit-review",
   "name": "CodeRabbit for Orca",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Review local changes with CodeRabbit and triage CodeRabbit discussions from self-managed GitLab. Unofficial integration.",
   "author": {
     "name": "darklabs9"

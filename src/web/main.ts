@@ -98,7 +98,10 @@ function App() {
     async function next() {
       while (live && queue.length) {
         const m = queue.shift()!
-        const s = await req('cr.stats', m, { timeoutMs: 40000 }).catch(() => null)
+        const s = await req('cr.stats', m, { timeoutMs: 40000 }).catch((e) => {
+          if (live) setError('Could not load GitLab review status. ' + message(e).slice(0, 180))
+          return null
+        })
         if (live) stats((old) => (m.url in old ? old : { ...old, [m.url]: s }))
       }
     }

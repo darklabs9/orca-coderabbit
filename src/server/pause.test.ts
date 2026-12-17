@@ -64,3 +64,14 @@ test('check the server author, URL, MR number and state before posting', () => {
     assert.throws(() => checkTarget({ ...mr, ...changed }, pause.author, timer))
   }
 })
+test('Orca messages omit missing optional fields', () => {
+  for (const notes of [
+    [],
+    [warning],
+    [pause],
+    [{ ...warning, body: '1 included review remains after this review.' }]
+  ]) {
+    const status = signals(notes)
+    assert.deepEqual(status, JSON.parse(JSON.stringify(status)))
+  }
+})

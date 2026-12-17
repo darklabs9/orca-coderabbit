@@ -211,7 +211,13 @@ export function Pause({ mrs, index, mr, page, onChange }: Props) {
                           : schedule === 'week'
                             ? Date.now() + 7 * 86400000
                             : Number(schedule)
-                  void submit({ repo: target.repo, iid: target.iid, url: target.url, action, until })
+                  void submit({
+                    repo: target.repo,
+                    iid: target.iid,
+                    url: target.url,
+                    action,
+                    ...(until ? { until } : {})
+                  })
                 }}
               >
                 ${busy ? 'Posting…' : action === 'resume' ? 'Confirm resume' : schedule === 'manual' ? 'Confirm pause' : 'Pause and schedule'}

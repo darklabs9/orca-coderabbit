@@ -29,11 +29,12 @@ export function signals(notes: Raw[]) {
     limit = {
       at,
       remaining: blocked ? 0 : Number(left?.[1]),
-      rate: rate ? Number(rate[1]) : undefined,
-      retryAt: ms > 0 && ms <= 86400000 ? at + ms : undefined
+      ...(rate ? { rate: Number(rate[1]) } : {}),
+      ...(ms > 0 && ms <= 86400000 ? { retryAt: at + ms } : {})
     }
   }
-  return { limit, lastCommand: latest ? command(latest) : undefined }
+  const lastCommand = latest && command(latest)
+  return { ...(limit ? { limit } : {}), ...(lastCommand ? { lastCommand } : {}) }
 }
 
 export function canResume(timer: Timer, notes: Raw[], now: number) {
@@ -113,7 +114,7 @@ export function registerPause(orca: OrcaWorkerApi) {
       if (timer?.url === url) await save({ message: 'Timer cleared. Check the latest command in GitLab.' })
       const note = await send(path, action, user)
       const state: TimerState = {
-        timer: timer?.url === url ? undefined : timer,
+        ...(timer && timer.url !== url ? { timer } : {}),
         message: 'Posted @coderabbitai ' + action + ' on ' + repo + ' !' + iid + '. Check GitLab for acknowledgment.'
       }
       if (until) state.timer = { note, user, url, iid, repo, until }
